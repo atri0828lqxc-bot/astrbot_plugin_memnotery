@@ -5,6 +5,12 @@
     "default": true,
     "hint": "关闭后不再向每轮对话自动注入提示记忆，保存提示记忆的请求也会被拒绝"
   },
+  "prompt_interval": {
+    "description": "提示记忆注入间隔（每 N 轮一次）",
+    "type": "int",
+    "default": 3,
+    "hint": "提示记忆不会每轮都注入：默认每 3 轮注入一次，设为 1 则每轮都注入。数值越大越省 token，但记忆生效会慢一些"
+  },
   "enable_memory": {
     "description": "启用长期记忆",
     "type": "bool",
@@ -26,7 +32,7 @@
   "ai_import_prompt": {
     "description": "AI 导入工作提示词（留空使用内置默认）",
     "type": "text",
-    "default": "",
-    "hint": "自定义 AI 解析记忆时的工作提示词。必须要求 AI 只输出固定 JSON 数组（content 严禁改动原文、star 重要程度 0-5、tags 标签、time 时间），留空使用内置默认提示词；WebUI「AI 配置」弹窗中的设置会覆盖此值"
+    "default": "content 严禁改动原文、按照:star 重要程度 0-5、tags 标签、time 时间分类写入",
+    "hint": "自定义 AI 解析记忆时的工作提示词。必须要求 AI 只输出固定 JSON 数组，留空使用内置默认提示词；WebUI「AI 配置」弹窗中的设置会覆盖此值"
   }
 }

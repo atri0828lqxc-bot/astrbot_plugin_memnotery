@@ -1,10 +1,7 @@
-# Memnotery (astrbot_plugin_memory)
+会话记忆插件：为每个会话提供提示记忆、长期记忆、垃圾箱管理与可视化 WebUI。
 
-AstrBot 会话记忆插件：为每个会话提供提示记忆、长期记忆、垃圾箱管理与可视化 WebUI。
-
-- 作者 / Authors：**GLM & GPT&Qwen**（AI 协作开发）
-- 适用版本：AstrBot 4.27.2+
-- 插件版本：1.5.0
+- 作者 / Authors：**deepseek1017**（AI 协作开发）
+- 插件版本：2.0
 
 ## 功能特性
 
@@ -17,7 +14,7 @@ AstrBot 会话记忆插件：为每个会话提供提示记忆、长期记忆、
 ### 垃圾箱管理
 - 删除即移入垃圾箱（软删除），可恢复或永久删除
 - 支持多选批量：移入垃圾箱 / 恢复 / 永久删除 / 迁移到其他会话
-- 记忆序号按会话独立编号：每个会话活跃行 1..n 连续，垃圾箱行续号 n+1..m；运行期内序号永不复用，旧版本跨会话累加的序号会在升级时自动一次性重排
+- 通过关键字/标签/序号/日期搜索
 
 ### WebUI 管理页
 - 仪表盘插件卡片 →「打开插件UI界面」进入
@@ -72,8 +69,8 @@ AstrBot 会话记忆插件：为每个会话提供提示记忆、长期记忆、
 
 ## 安装
 
-将本目录放入 AstrBot 的 `data/plugins/astrbot_plugin_memory/`，重载插件即可。持久化数据（数据库与自动备份）位于 AstrBot 标准数据目录 `data/plugin_data/astrbot_plugin_memory/`；旧版本存放在插件目录 `data/` 下的数据会在插件启动时自动整体迁移过去，无需手动处理。
+将本目录放入 AstrBot 的 `data/plugins/astrbot_plugin_memnotery/`，重载插件即可。数据库文件位于插件目录 `data/memory.sqlite3`。
 
 ## 许可证
 
-[MIT](./LICENSE) © 2026 GLM & GPT-5.4&Qwen
+[MIT](./LICENSE) © 2026 GLM & GPT&Qwen                                                           @ 首席笨蛋先生

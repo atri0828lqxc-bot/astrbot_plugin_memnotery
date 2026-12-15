@@ -1,0 +1,10 @@
+# 运行期数据：绝不入库（内含真实对话记忆）
+data/
+*.db
+*.db-shm
+*.db-wal
+*.sqlite
+*.sqlite3
+
+__pycache__/
+*.pyc
