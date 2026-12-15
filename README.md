@@ -69,7 +69,15 @@
 
 ## 安装
 
-将本目录放入 AstrBot 的 `data/plugins/astrbot_plugin_memnotery/`，重载插件即可。数据库文件位于插件目录 `data/memory.sqlite3`。
+将本目录放入 AstrBot 的 `data/plugins/astrbot_plugin_memnotery/`，重载插件即可。
+
+数据库位于 AstrBot 的数据目录 `data/plugin_data/astrbot_plugin_memnotery/memory.sqlite3`，**不在插件目录内**：
+
+- 更新 / 重装插件不会动到记忆，旧数据也不会被插件附带的空库覆盖；
+- 首次启动会把老版本 `data/` 下的库迁移过来，多个库时自动挑记忆最多的那个；
+- 迁移前会给空壳库留一份 `blank-<时间戳>.sqlite3` 快照，误操作也能找回。
+
+本仓库不含任何数据库文件，历史中也没有。
 
 ## 许可证
 

@@ -660,39 +660,96 @@ class MemnoteryPlugin(Star):
         context.register_web_api("/astrbot_plugin_memnotery/api/unshare", self.api_unshare, ["POST"], "Stop sharing session memories")
         context.register_web_api("/astrbot_plugin_memnotery/api/migrate", self.api_migrate, ["POST"], "Move session memories")
 
-    def _resolve_data_dir(self) -> str:
-        """持久化数据统一存放于 data/plugin_data/astrbot_plugin_memnotery（审核规范）。
-        旧版本把数据库写在插件自身目录 data/ 下，这里一次性整体搬迁（含备份与 WAL）。"""
-        new_dir = os.path.join(get_astrbot_plugin_data_path(), "astrbot_plugin_memnotery")
-        if os.path.exists(os.path.join(new_dir, "memory.sqlite3")):
-            return new_dir
-        os.makedirs(new_dir, exist_ok=True)
-        old_dir = os.path.join(os.path.dirname(__file__), "data")
-        old_db = os.path.join(old_dir, "memory.sqlite3")
-        if not os.path.exists(old_db):
-            return new_dir
+    @staticmethod
+    def _memory_count(path: str) -> int:
+        """数一个库里有多少条记忆（含垃圾箱）。打不开/无表都算 0。"""
         try:
-            conn = sqlite3.connect(old_db)
+            if not os.path.isfile(path) or os.path.getsize(path) == 0:
+                return 0
+            conn = sqlite3.connect(path)
             try:
-                conn.execute("PRAGMA wal_checkpoint(TRUNCATE)")
+                row = conn.execute("SELECT COUNT(*) FROM memories").fetchone()
+                return int(row[0]) if row else 0
             finally:
                 conn.close()
         except Exception:
-            logger.exception("Memnotery wal checkpoint before migration failed")
-        for name in os.listdir(old_dir):
-            src = os.path.join(old_dir, name)
-            try:
-                if name == "memnotery.db" and os.path.isfile(src):
-                    os.remove(src)  # 旧版遗留空库，直接清理
+            return 0
+
+    def _resolve_data_dir(self) -> str:
+        """持久化数据统一存放于 data/plugin_data/astrbot_plugin_memnotery（审核规范）。
+
+        覆盖保护（更新插件时第一版记忆绝不能被空库顶掉）：
+        1. 目标库有数据 → 直接返回，一个字节都不碰；
+        2. 目标库是空的但别处有带数据的库 → 挑数据最多的那个补进来；
+        3. 任何搬迁都「目标不存在才写」，已有文件绝不覆盖；
+        4. 搬迁前给目标目录里的旧库留一份带时间戳的快照。
+        """
+        new_dir = os.path.join(get_astrbot_plugin_data_path(), "astrbot_plugin_memnotery")
+        os.makedirs(new_dir, exist_ok=True)
+        target_db = os.path.join(new_dir, "memory.sqlite3")
+
+        if self._memory_count(target_db) > 0:
+            return new_dir  # 有记忆，直接走人
+
+        old_dir = os.path.join(os.path.dirname(__file__), "data")
+        # 收集所有候选库：目标目录本身 + 插件旧目录，按记忆条数从多到少
+        candidates: list[tuple[int, str]] = []
+        for folder in (new_dir, old_dir):
+            if not os.path.isdir(folder):
+                continue
+            for name in os.listdir(folder):
+                if not re.search(r"\.(db|sqlite3?|db-wal)$", name, re.I):
                     continue
-                shutil.move(src, os.path.join(new_dir, name))
+                path = os.path.join(folder, name)
+                # WAL 不能单独当库用，记 0 分
+                count = 0 if name.endswith("-wal") else self._memory_count(path)
+                candidates.append((count, path))
+        candidates.sort(key=lambda item: item[0], reverse=True)
+
+        best_count, best_path = candidates[0] if candidates else (0, "")
+        if best_count <= 0:
+            return new_dir  # 到处都是空库，就用目标库，不折腾
+
+        # 目标已存在但是空的：先留快照，再用带数据的库顶上
+        if os.path.exists(target_db) and os.path.getsize(target_db) >= 0:
+            try:
+                stamp = datetime.now().strftime("%Y%m%d-%H%M%S")
+                blank_backup = os.path.join(new_dir, f"blank-{stamp}.sqlite3")
+                shutil.copy2(target_db, blank_backup)
+                logger.info(f"Memnotery: blank DB backed up to {blank_backup}")
             except Exception:
-                logger.exception(f"Memnotery data migration failed for: {name}")
-        try:
-            os.rmdir(old_dir)
-            logger.info("Memnotery: migrated data dir to " + new_dir)
-        except OSError:
-            pass
+                logger.exception("Memnotery blank DB backup failed")
+
+        if os.path.abspath(best_path) != os.path.abspath(target_db):
+            try:
+                # checkpoint：把 WAL 里的数据并回主库，避免只搬主库丢数据
+                conn = sqlite3.connect(best_path)
+                try:
+                    conn.execute("PRAGMA wal_checkpoint(TRUNCATE)")
+                finally:
+                    conn.close()
+            except Exception:
+                logger.exception("Memnotery wal checkpoint before migration failed")
+            try:
+                shutil.copy2(best_path, target_db)  # 用 copy，不从源删除
+                logger.info(f"Memnotery: restored {best_count} memories from {best_path}")
+            except Exception:
+                logger.exception("Memnotery data migration failed")
+
+        # 旧目录里有数据的库已搬走，清掉空壳；有数据的源文件保留不动
+        if os.path.isdir(old_dir):
+            for name in os.listdir(old_dir):
+                path = os.path.join(old_dir, name)
+                if os.path.isfile(path) and re.search(r"\.(db|sqlite3?)(-wal|-shm)?$", name, re.I):
+                    if self._memory_count(path) == 0:
+                        try:
+                            os.remove(path)
+                        except OSError:
+                            pass
+            try:
+                os.rmdir(old_dir)
+            except OSError:
+                pass
         return new_dir
 
     def _inject_provider_options(self) -> None:
