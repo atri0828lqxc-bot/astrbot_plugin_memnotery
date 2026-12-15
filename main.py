@@ -684,7 +684,11 @@ class MemnoteryPlugin(Star):
         3. 任何搬迁都「目标不存在才写」，已有文件绝不覆盖；
         4. 搬迁前给目标目录里的旧库留一份带时间戳的快照。
         """
-        new_dir = os.path.join(get_astrbot_plugin_data_path(), "astrbot_plugin_memnotery")
+        data_root = get_astrbot_plugin_data_path()
+        new_dir = os.path.join(data_root, "astrbot_plugin_memnotery")
+        # 2.0 之前插件注册名是 astrbot_plugin_memory（少一个 t），
+        # 老用户的记忆可能存在旧名目录下；改名后必须回头认它，否则等于丢库。
+        legacy_dir = os.path.join(data_root, "astrbot_plugin_memory")
         os.makedirs(new_dir, exist_ok=True)
         target_db = os.path.join(new_dir, "memory.sqlite3")
 
@@ -692,9 +696,9 @@ class MemnoteryPlugin(Star):
             return new_dir  # 有记忆，直接走人
 
         old_dir = os.path.join(os.path.dirname(__file__), "data")
-        # 收集所有候选库：目标目录本身 + 插件旧目录，按记忆条数从多到少
+        # 收集所有候选库：新名目录 + 旧名目录 + 插件自带 data，按记忆条数从多到少
         candidates: list[tuple[int, str]] = []
-        for folder in (new_dir, old_dir):
+        for folder in (new_dir, legacy_dir, old_dir):
             if not os.path.isdir(folder):
                 continue
             for name in os.listdir(folder):
